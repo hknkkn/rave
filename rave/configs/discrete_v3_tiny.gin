@@ -1,0 +1,34 @@
+from __gin__ import dynamic_registration
+
+# INHERIT V3 FEATURES
+include "configs/snake.gin"
+include "configs/descript_discriminator.gin"
+include "configs/discrete.gin"
+
+# OVERRIDE WITH TINY HYPERPARAMETERS
+CAPACITY = 64
+NUM_QUANTIZERS = 1
+RATIOS = [4, 2, 2, 2]      # 32x * 16 (bands) = 512x total downsampling
+PHASE_1_DURATION = 20000   # Quicker transition to GAN training
+
+# BIND CONSTANTS
+blocks.DiscreteEncoder.num_quantizers = %NUM_QUANTIZERS
+quantization.ResidualVectorQuantization.num_quantizers = %NUM_QUANTIZERS
+
+# ENSURE IMMEDIATE QUANTIZATION
+rave.RAVE:
+    warmup_quantize = 0    
+    update_discriminator_every = 2  
+
+# CUSTOM DILATIONS (Shallow and fast)
+blocks.EncoderV2:
+    dilations = [[1, 3, 9], [1, 3, 9], [1, 3], [1]]
+
+blocks.GeneratorV2:
+    dilations = [[1, 3], [1, 3, 9], [1, 3, 9], [1, 3, 9]]
+
+# FASTER BETA WARMUP
+rave.BetaWarmupCallback:
+    initial_value = 1e-6
+    target_value = 5e-2
+    warmup_len = 10000
