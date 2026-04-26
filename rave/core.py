@@ -551,11 +551,18 @@ class ModelCheckpoint(pl.callbacks.ModelCheckpoint):
 
 def get_valid_extensions():
     import torchaudio
-    backend = torchaudio.get_audio_backend()
+    try:
+        backend = torchaudio.get_audio_backend()
+    except AttributeError:
+        # Modern torchaudio (>= 2.1) removed get_audio_backend
+        return ['.wav', '.flac', '.ogg', '.aiff', '.aif', '.aifc', '.mp3']
+
     if backend in ["sox_io", "sox"]:
         return ['.'+f for f in torchaudio.utils.sox_utils.list_read_formats()]
     elif backend == "ffmpeg":
         return ['.'+f for f in torchaudio.utils.ffmpeg_utils.get_audio_decoders()]
     elif backend == "soundfile":
         return ['.wav', '.flac', '.ogg', '.aiff', '.aif', '.aifc']
+    else:
+        return ['.wav', '.flac', '.ogg', '.aiff', '.aif', '.aifc', '.mp3']
 
