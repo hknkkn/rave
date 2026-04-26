@@ -50,7 +50,7 @@ class WarmupCallback(pl.Callback):
 
     def on_train_batch_start(self, trainer, pl_module, batch,
                              batch_idx) -> None:
-        if self.state['training_steps'] >= pl_module.warmup:
+        if trainer.global_step >= pl_module.warmup:
             pl_module.warmed_up = True
         self.state['training_steps'] += 1
 
@@ -63,12 +63,12 @@ class WarmupCallback(pl.Callback):
 
 class QuantizeCallback(WarmupCallback):
 
-    def on_train_batch_(self, trainer, pl_module, batch,
+    def on_train_batch_start(self, trainer, pl_module, batch,
                              batch_idx) -> None:
 
         if pl_module.warmup_quantize is None: return
 
-        if self.state['training_steps'] >= pl_module.warmup_quantize:
+        if trainer.global_step >= pl_module.warmup_quantize:
             if isinstance(pl_module.encoder, blocks.DiscreteEncoder):
                 pl_module.encoder.enabled = torch.tensor(1).type_as(
                     pl_module.encoder.enabled)
@@ -413,14 +413,14 @@ class RAVE(pl.LightningModule):
             gen_opt.step()
 
         # LOGGING
-        self.log("beta_factor", self.beta_factor)
+        self.log("beta_factor", self.beta_factor, prog_bar=True)
 
         if self.warmed_up:
-            self.log("loss_dis", loss_dis)
-            self.log("pred_real", pred_real.mean())
-            self.log("pred_fake", pred_fake.mean())
+            self.log("loss_dis", loss_dis, prog_bar=True)
+            self.log("pred_real", pred_real.mean(), prog_bar=True)
+            self.log("pred_fake", pred_fake.mean(), prog_bar=True)
 
-        self.log_dict(loss_gen)
+        self.log_dict(loss_gen, prog_bar=True)
         p.tick('logging')
 
     def validation_step(self, x, batch_idx):

@@ -73,6 +73,7 @@ flags.DEFINE_float('ema',
 flags.DEFINE_bool('progress',
                   default=True,
                   help='Display training progress bar')
+flags.DEFINE_string('precision', '32', help='Precision to use for training (32, 16, bf16)')
 flags.DEFINE_bool('smoke_test', 
                   default=False,
                   help="Run training with n_batches=1 to test the model")
@@ -144,16 +145,16 @@ def main(argv):
     gin.bind_parameter('dataset.get_dataset.augmentations', augmentations)
 
     # parse configuration
+    configs = list(map(add_gin_extension, FLAGS.config))
     if FLAGS.ckpt:
         config_file = rave.core.search_for_config(FLAGS.ckpt)
-        if config_file is None:
-            print('Config file not found in %s'%FLAGS.run)
-        gin.parse_config_file(config_file)
-    else:
-        gin.parse_config_files_and_bindings(
-            map(add_gin_extension, FLAGS.config),
-            FLAGS.override,
-        )
+        if config_file is not None:
+            configs.append(config_file)
+
+    gin.parse_config_files_and_bindings(
+        configs,
+        FLAGS.override,
+    )
 
     # create model
     model = rave.RAVE(n_channels=FLAGS.channels)
@@ -178,8 +179,9 @@ def main(argv):
                        FLAGS.batch,
                        True,
                        drop_last=True,
-                       num_workers=num_workers)
-    val = DataLoader(val, FLAGS.batch, False, num_workers=num_workers)
+                       num_workers=num_workers,
+                       pin_memory=True)
+    val = DataLoader(val, FLAGS.batch, False, num_workers=num_workers, pin_memory=True)
 
     # CHECKPOINT CALLBACKS
     validation_checkpoint = pl.callbacks.ModelCheckpoint(monitor="validation",
@@ -251,6 +253,7 @@ def main(argv):
         max_steps=FLAGS.max_steps,
         profiler="simple",
         enable_progress_bar=FLAGS.progress,
+        precision=FLAGS.precision,
         **val_check,
     )
 
