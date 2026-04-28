@@ -253,26 +253,24 @@ def main(argv):
 
         processed_samples = map(partial(process_audio_array, env=env, channels=FLAGS.channels), chunks)
 
-        pbar = tqdm(processed_samples)
-        n_seconds = 0
-        for audio_id in pbar:
-            n_seconds = (FLAGS.num_signal * 2) / FLAGS.sampling_rate * audio_id
-            pbar.set_description(
-                f'dataset length: {timedelta(seconds=n_seconds)}')
-        pbar.close()
+        with tqdm(processed_samples) as pbar:
+            n_seconds = 0
+            for audio_id in pbar:
+                n_seconds = (FLAGS.num_signal * 2) / FLAGS.sampling_rate * audio_id
+                pbar.set_description(
+                    f'dataset length: {timedelta(seconds=n_seconds)}')
     else:
         audio_lengths = pool.imap_unordered(get_audio_length, audios)
         audio_lengths = filter(lambda x: x is not None, audio_lengths)
         audio_lengths = enumerate(audio_lengths)
         processed_samples = map(partial(process_audio_file, env=env),
                                 audio_lengths)
-        pbar = tqdm(processed_samples)
-        n_seconds = 0
-        for length in pbar:
-            n_seconds += length
-            pbar.set_description(
-                f'dataset length: {timedelta(seconds=n_seconds)}')
-        pbar.close()
+        with tqdm(processed_samples) as pbar:
+            n_seconds = 0
+            for length in pbar:
+                n_seconds += length
+                pbar.set_description(
+                    f'dataset length: {timedelta(seconds=n_seconds)}')
 
     with open(os.path.join(
             FLAGS.output_path,

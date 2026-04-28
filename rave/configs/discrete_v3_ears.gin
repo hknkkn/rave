@@ -1,0 +1,42 @@
+from __gin__ import dynamic_registration
+import rave
+from rave import core
+from rave import blocks
+from rave import pqmf
+
+# BASE: Discrete V3 Features
+include "configs/discrete_v3.gin"
+
+# 1. THE "SEMANTIC SMALL" ARCHITECTURE
+SAMPLING_RATE = 44100
+N_BAND = 4             # Wide frequency bands for better melody tracking
+CAPACITY = 96          # Minimum viable "brain power" for mixes
+LATENT_SIZE = 256      # Double the slots to store instrument data
+NUM_QUANTIZERS = 1     # Single quantizer = clean discrete symbols
+
+# BIND N_BAND
+pqmf.CachedPQMF.n_band = %N_BAND
+blocks.EncoderV2.data_size = %N_BAND
+blocks.GeneratorV2.data_size = %N_BAND
+rave.RAVE.n_bands = %N_BAND
+
+# 2. HIGH TEMPORAL RESOLUTION (64x total compression)
+# 4 (bands) * (4 * 4 * 4) = 64x downsampling
+# This gives ~689 latent frames per second (very detailed)
+RATIOS = [4, 4, 4]  
+
+# 3. ROBUST LOSS (Focus on Envelope)
+core.AudioDistanceV1.log_epsilon = 1e-4
+core.MultiScaleSTFT.scales = [4096, 2048, 1024, 512, 256]
+
+# 4. FAST CONVERGENCE PHASES
+PHASE_1_DURATION = 30000
+WARMUP_LEN = 15000
+
+rave.RAVE:
+    warmup_quantize = 5000
+    phase_1_duration = %PHASE_1_DURATION
+
+rave.BetaWarmupCallback:
+    target_value = 1e-3     # Very low beta - let the encoder speak!
+    warmup_len = %WARMUP_LEN
