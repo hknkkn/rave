@@ -30,7 +30,7 @@ def prepare_ears():
     song_dirs = [d for d in glob.glob(os.path.join(src_dir, "*")) if os.path.isdir(d)]
     random.shuffle(song_dirs)
     # Use all available (up to 100)
-    selected_songs = song_dirs[:3]
+    selected_songs = song_dirs[:100]
 
     print(f"Preparing data for {len(selected_songs)} songs...")
 
@@ -69,16 +69,16 @@ def prepare_ears():
             if audio is None: continue
             
             # top_db=45 is tighter than before to minimize silence
-            intervals = librosa.effects.split(audio, top_db=45)
+            # intervals = librosa.effects.split(audio, top_db=45)
 
-            # out_name = f"{song_name}_{name}.wav"
-            # sf.write(os.path.join(dst_dir, out_name), audio, 44100)
+            out_name = f"{song_name}_{name}.wav"
+            sf.write(os.path.join(dst_dir, out_name), audio, 44100)
             
-            for i, (start, end) in enumerate(intervals):
-                # Keep segments longer than 1 second
-                if (end - start) > 44100 * 1.0:
-                    out_name = f"{song_name}_{name}_pt{i}.wav"
-                    sf.write(os.path.join(dst_dir, out_name), audio[start:end], 44100)
+            # for i, (start, end) in enumerate(intervals):
+            #     # Keep segments longer than 1 second
+            #     if (end - start) > 44100 * 1.0:
+            #         out_name = f"{song_name}_{name}_pt{i}.wav"
+            #         sf.write(os.path.join(dst_dir, out_name), audio[start:end], 44100)
 
 if __name__ == "__main__":
     prepare_ears()

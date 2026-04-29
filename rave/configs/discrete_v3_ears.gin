@@ -30,11 +30,11 @@ core.AudioDistanceV1.log_epsilon = 1e-4
 core.MultiScaleSTFT.scales = [4096, 2048, 1024, 512, 256]
 
 # 4. FAST CONVERGENCE PHASES
-PHASE_1_DURATION = 30000
-WARMUP_LEN = 15000
+PHASE_1_DURATION = 50000
+WARMUP_LEN = 25000
 
 rave.RAVE:
-    warmup_quantize = 5000
+    warmup_quantize = 10000
     phase_1_duration = %PHASE_1_DURATION
 
 rave.BetaWarmupCallback:

@@ -30,11 +30,10 @@ def extract_metrics(log_dir):
         print(f"{tag:<40} | Count: {len(events):<5} | Latest: {events[-1].value:.6f}")
 
 if __name__ == "__main__":
-    # Point to the specific experiment-2 run
-    log_dir = "runs/ears_v3_experiment-2_e4d7717d71/version_0"
+    # Point to the ears_model run version_1
+    log_dir = "runs/ears_model_b72e9cfd19/version_1"
     if not os.path.exists(log_dir):
-        # Fallback to latest if specific path fails
-        runs = glob.glob("runs/ears_v3_experiment*")
-        log_dir = os.path.join(max(runs, key=os.path.getmtime), "version_0")
+        print(f"Directory {log_dir} not found.")
+        exit()
     
     extract_metrics(log_dir)
