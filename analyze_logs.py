@@ -1,39 +1,76 @@
 import os
 import glob
-from tensorboard.backend.event_processing import event_accumulator
+import sys
+from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+import pandas as pd
+import numpy as np
 
-def extract_metrics(log_dir):
+def analyze_logs(log_dir):
     event_files = glob.glob(os.path.join(log_dir, "events.out.tfevents.*"))
     if not event_files:
-        print("No event files found.")
+        print(f"No event files found in {log_dir}")
         return
 
-    event_file = max(event_files, key=os.path.getmtime)
-    print(f"Reading {event_file}...")
+    event_file = sorted(event_files)[-1]
+    print(f"Analyzing: {event_file}")
 
-    ea = event_accumulator.EventAccumulator(event_file)
+    ea = EventAccumulator(event_file)
     ea.Reload()
 
-    all_scalars = ea.Tags()['scalars']
+    tags = ea.Tags()['scalars']
     
-    if 'multiband_spectral_distance' in all_scalars:
-        events = ea.Scalars('multiband_spectral_distance')
-        print("\nSpectral Distance Trend (First 50 steps):")
-        for e in events[:50]:
-            print(f"Step {e.step:5d}: {e.value:.4f}")
-        print("...")
-        print(f"Latest Step {events[-1].step:5d}: {events[-1].value:.4f}")
+    target_tags = [
+        'fullband_multiscale_stft_distance',
+        'fullband_spectral_distance',
+        'multiband_spectral_distance',
+        'adversarial',
+        'feature_matching',
+        'loss_dis',
+        'pred_real',
+        'pred_fake',
+        'regularization',
+        'beta_factor'
+    ]
 
-    print("\nAvailable Metrics:")
-    for tag in all_scalars:
-        events = ea.Scalars(tag)
-        print(f"{tag:<40} | Count: {len(events):<5} | Latest: {events[-1].value:.6f}")
+    results = {}
+    for tag in target_tags:
+        actual_tag = None
+        for t in tags:
+            if tag in t:
+                actual_tag = t
+                break
+        
+        if actual_tag:
+            events = ea.Scalars(actual_tag)
+            if len(events) >= 2:
+                # Sample last 30 points
+                window = events[-30:]
+                steps = np.array([e.step for e in window])
+                values = np.array([e.value for e in window])
+                
+                # Calculate simple linear trend (slope)
+                # Normalize steps to 0-1 for easier slope interpretation
+                x = (steps - steps[0]) / (steps[-1] - steps[0] + 1e-10)
+                slope, intercept = np.polyfit(x, values, 1)
+                
+                results[actual_tag] = {
+                    'step': window[-1].step,
+                    'latest': window[-1].value,
+                    'window_avg': np.mean(values),
+                    'trend_slope': slope,
+                    'status': 'UP ↗' if slope > 0.05 else ('DOWN ↘' if slope < -0.05 else 'STABLE →')
+                }
+
+    if not results:
+        print("No matching tags found.")
+        return
+
+    df = pd.DataFrame.from_dict(results, orient='index')
+    print("\nTREND ANALYSIS (Last 30 data points):")
+    print(df[['latest', 'window_avg', 'trend_slope', 'status']])
 
 if __name__ == "__main__":
-    # Point to the ears_model run version_1
-    log_dir = "runs/ears_model_b72e9cfd19/version_1"
-    if not os.path.exists(log_dir):
-        print(f"Directory {log_dir} not found.")
-        exit()
-    
-    extract_metrics(log_dir)
+    if len(sys.argv) > 1:
+        analyze_logs(sys.argv[1])
+    else:
+        analyze_logs("runs/transformer_ears_03997896df/version_2")

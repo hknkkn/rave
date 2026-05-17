@@ -74,6 +74,9 @@ flags.DEFINE_bool('progress',
                   default=True,
                   help='Display training progress bar')
 flags.DEFINE_string('precision', '32', help='Precision to use for training (32, 16, bf16)')
+flags.DEFINE_bool('new_version',
+                  default=False,
+                  help='Force the creation of a new version folder even if resuming from a checkpoint')
 flags.DEFINE_bool('smoke_test', 
                   default=False,
                   help="Run training with n_batches=1 to test the model")
@@ -241,10 +244,20 @@ def main(argv):
     if FLAGS.ema is not None:
         callbacks.append(EMA(FLAGS.ema))
 
+    version = None
+    if FLAGS.ckpt and not FLAGS.new_version:
+        # Try to extract version from ckpt path, e.g., .../version_3/checkpoints/...
+        parts = FLAGS.ckpt.split(os.sep)
+        if "checkpoints" in parts:
+            idx = parts.index("checkpoints")
+            if idx > 0 and parts[idx-1].startswith("version_"):
+                version = parts[idx-1]
+
     trainer = pl.Trainer(
         logger=pl.loggers.TensorBoardLogger(
             FLAGS.out_path,
             name=RUN_NAME,
+            version=version,
         ),
         accelerator=accelerator,
         devices=devices,
